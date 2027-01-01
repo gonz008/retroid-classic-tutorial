@@ -3,6 +3,7 @@ package dev.retroclassic.tutorial;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentValues;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -15,18 +16,34 @@ import android.widget.Toast;
 import java.io.OutputStream;
 import java.nio.file.Files;
 
-/** Probe controls. */
+/** Chapter list, plus the probe controls. */
 public class MainActivity extends Activity {
+    private LinearLayout chapters;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(48, 48, 48, 48);
+
         TextView info = new TextView(this);
-        info.setText("Probe build " + version() + "\n\nTurn it on, use the console, then come back and save the log.");
-        info.setTextSize(18);
+        info.setText("Classic Tutorial " + version());
+        info.setTextSize(20);
         box.addView(info);
+
+        heading(box, "Tutorial");
+        chapters = new LinearLayout(this);
+        chapters.setOrientation(LinearLayout.VERTICAL);
+        box.addView(chapters);
+        button(box, "Stop whatever is running", ProbeService::halt);
+        button(box, "Start again from scratch", () -> {
+            Progress.resetAll(this);
+            fillChapters();
+            toast("Reset");
+        });
+
+        heading(box, "Probe");
         button(box, "Turn probe on", () -> toggle(true));
         button(box, "Turn probe off", () -> toggle(false));
         flip(box, "show", true, "Button presses on screen: shown", "Button presses on screen: hidden");
@@ -35,10 +52,58 @@ public class MainActivity extends Activity {
         button(box, "View log", () -> new AlertDialog.Builder(this)
                 .setMessage(Log.tail(this, 6000)).setPositiveButton("Close", null).show());
         button(box, "Clear log", () -> { Log.file(this).delete(); toast("Cleared"); });
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
         scroll.addView(box);
         setContentView(scroll);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        fillChapters();
+    }
+
+    private void fillChapters() {
+        chapters.removeAllViews();
+        for (Chapter c : Script.chapters()) {
+            int state = Progress.state(this, c.id);
+            TextView name = new TextView(this);
+            name.setText(c.title + " — " + Progress.label(state));
+            name.setTextSize(16);
+            name.setPadding(0, 16, 0, 0);
+            chapters.addView(name);
+
+            LinearLayout row = new LinearLayout(this);
+            Button play = new Button(this);
+            play.setText("Play now");
+            play.setOnClickListener(v -> {
+                if (!ProbeService.up()) {
+                    toast("Turn the probe on first");
+                    return;
+                }
+                ProbeService.play(c.id);
+                moveTaskToBack(true);
+            });
+            row.addView(play);
+            if (state == Progress.DONE) {
+                Button again = new Button(this);
+                again.setText("Show again");
+                again.setOnClickListener(v -> { Progress.rearm(this, c.id); fillChapters(); });
+                row.addView(again);
+            }
+            chapters.addView(row);
+        }
+    }
+
+    private void heading(LinearLayout box, String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(Color.DKGRAY);
+        t.setTextSize(14);
+        t.setPadding(0, 40, 0, 8);
+        box.addView(t);
     }
 
     private String version() {

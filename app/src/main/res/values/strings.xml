@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Classic Tutorial</string>
+    <string name="probe_description">Records screen labels and button presses to a log on this device.</string>
+</resources>

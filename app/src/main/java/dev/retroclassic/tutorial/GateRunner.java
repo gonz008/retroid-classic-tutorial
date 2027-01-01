@@ -30,12 +30,14 @@ final class GateRunner {
     private final Set<String> pressed = new HashSet<>();
     private boolean settling;
 
-    private final Runnable stuck = () -> card.offerSkip(this::skip);
+    private final Runnable stuck = this::showStuck;
 
     GateRunner(AccessibilityService service) {
         this.service = service;
         this.card = new GateCard(service);
     }
+
+    private void showStuck() { card.offerSkip(this::skip); }
 
     boolean running() { return chapter != null; }
 

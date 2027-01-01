@@ -9,7 +9,6 @@ import android.os.Vibrator;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
-import android.widget.Toast;
 
 /** Logs what each screen exposes. Reads only; never taps or types. */
 public class ProbeService extends AccessibilityService {
@@ -17,6 +16,7 @@ public class ProbeService extends AccessibilityService {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private Buttons buttons;
+    private Overlay overlay;
     private String front = "?";
     private int lastDump;
 
@@ -25,12 +25,18 @@ public class ProbeService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         Log.line(this, "PROBE on");
-        buttons = new Buttons(this, () -> main.post(() -> {
-            Log.line(this, "BUTTONS >>> START+SELECT seen, front app " + front);
-            Vibrator v = getSystemService(Vibrator.class);
-            if (v != null) v.vibrate(VibrationEffect.createOneShot(150, VibrationEffect.DEFAULT_AMPLITUDE));
-            Toast.makeText(this, "Start + Select seen", Toast.LENGTH_SHORT).show();
-        }));
+        overlay = new Overlay(this);
+        buttons = new Buttons(this, new Buttons.Listener() {
+            @Override public void press(String name, boolean down) { overlay.press(name, down); }
+
+            @Override public void seen() {
+                main.post(() -> {
+                    Log.line(ProbeService.this, "BUTTONS >>> START+SELECT seen, front app " + front);
+                    Vibrator v = getSystemService(Vibrator.class);
+                    if (v != null) v.vibrate(VibrationEffect.createOneShot(150, VibrationEffect.DEFAULT_AMPLITUDE));
+                });
+            }
+        });
         buttons.start();
     }
 
@@ -103,6 +109,7 @@ public class ProbeService extends AccessibilityService {
     public void onDestroy() {
         main.removeCallbacks(dump);
         if (buttons != null) buttons.stop();
+        if (overlay != null) overlay.remove();
         Log.line(this, "PROBE off");
         super.onDestroy();
     }

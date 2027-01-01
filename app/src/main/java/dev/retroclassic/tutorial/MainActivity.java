@@ -29,6 +29,8 @@ public class MainActivity extends Activity {
         box.addView(info);
         button(box, "Turn probe on", () -> toggle(true));
         button(box, "Turn probe off", () -> toggle(false));
+        flip(box, "show", true, "Button presses on screen: shown", "Button presses on screen: hidden");
+        flip(box, "top", false, "Presses appear at: top", "Presses appear at: bottom");
         button(box, "Save log to Downloads", this::save);
         button(box, "View log", () -> new AlertDialog.Builder(this)
                 .setMessage(Log.tail(this, 6000)).setPositiveButton("Close", null).show());
@@ -51,6 +53,17 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setOnClickListener(v -> action.run());
+        box.addView(b);
+    }
+
+    private void flip(LinearLayout box, String key, boolean def, String on, String off) {
+        Button b = new Button(this);
+        b.setText(Overlay.prefs(this).getBoolean(key, def) ? on : off);
+        b.setOnClickListener(v -> {
+            boolean next = !Overlay.prefs(this).getBoolean(key, def);
+            Overlay.prefs(this).edit().putBoolean(key, next).apply();
+            b.setText(next ? on : off);
+        });
         box.addView(b);
     }
 

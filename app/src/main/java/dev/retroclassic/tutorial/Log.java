@@ -8,9 +8,15 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Append-only probe log in the app's own files, capped at 3 MB. */
+/**
+ * Append-only probe log in the app's own files, capped at 3 MB.
+ *
+ * <p>Every line also goes to logcat under the tag {@code ClassicTutorial}, so a session driving
+ * the device over adb can watch gates fire live instead of exporting the file afterwards.
+ */
 final class Log {
     private static final long CAP = 3 * 1024 * 1024;
+    private static final String TAG = "ClassicTutorial";
 
     private Log() {}
 
@@ -19,6 +25,7 @@ final class Log {
     static synchronized void line(Context c, String text) {
         File f = file(c);
         if (f.length() > CAP) return;
+        android.util.Log.i(TAG, text);
         String stamp = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date());
         try (FileOutputStream out = new FileOutputStream(f, true)) {
             out.write((stamp + " " + text + "\n").getBytes(StandardCharsets.UTF_8));

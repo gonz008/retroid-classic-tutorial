@@ -63,6 +63,27 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         fillChapters();
+        playFromIntent();
+    }
+
+    /**
+     * Lets a chapter be started over adb, for testing from a computer:
+     * {@code am start -n dev.retroclassic.tutorial/.MainActivity -e play moving}
+     */
+    private void playFromIntent() {
+        String id = getIntent() == null ? null : getIntent().getStringExtra("play");
+        if (id == null) return;
+        getIntent().removeExtra("play");
+        if (Script.byId(id) == null) {
+            toast("No chapter called " + id);
+            return;
+        }
+        if (!ProbeService.up()) {
+            toast("Turn the probe on first");
+            return;
+        }
+        ProbeService.play(id);
+        moveTaskToBack(true);
     }
 
     private void fillChapters() {

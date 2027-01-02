@@ -48,6 +48,11 @@ final class Gate {
     /** The chip shown next to the prompt, or null. */
     String chip() {
         if (buttons == null || buttons.length == 0) return null;
-        return String.join(" or ", buttons);
+        String[] shown = new String[buttons.length];
+        for (int i = 0; i < buttons.length; i++) {
+            // TOUCH is the kernel's name for BTN_TOUCH; on a chip it should read like English.
+            shown[i] = buttons[i].equals("TOUCH") ? "Touch" : buttons[i];
+        }
+        return String.join(" or ", shown);
     }
 }

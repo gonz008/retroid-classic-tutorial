@@ -172,3 +172,102 @@ what the labels actually are.
 What is useful: which gates completed, which did not, the logcat around any failure, and a
 `uiautomator` dump of any screen whose labels did not match. The repo is the source of truth —
 the gate script is `app/src/main/java/dev/retroclassic/tutorial/Script.java`.
+
+---
+
+## Answers from the first remote run (Jan 1, 2027, serial 49e325da)
+
+### Yes, `sendevent` drives the gate engine
+
+This was the open question. It is settled, with a control on the same gate:
+
+    input keyevent DPAD_LEFT                  -> nothing, gate did not move
+    sendevent /dev/input/event7 3 16 4294967295  -> BUTTONS HAT_X -1, GATE done left
+
+`input keyevent` injects above Android's input system; the gate engine reads the evdev
+node underneath it. So every driver command must be `sendevent`, as root, and `-1` has
+to be written as the unsigned `4294967295`. Cocoon honours those synthetic events too,
+so a whole chapter can be driven from a computer.
+
+### Things that will bite you
+
+**`SELECT` on Look & feel → Themes wipes the theme selection.** It stages a reset of all
+seven categories to Default; leaving with `B` then raises an `Unsaved changes` dialog,
+and `A` on that dialog saves the reset. It removes all seven `custom_theme_*_id` keys
+from `cocoon_settings.xml`, flips `theme_mode` to SYSTEM, and drops
+`custom_wallpaper_top` from `ui_prefs.xml`. Back both files up before going near that
+screen, and never press SELECT on it.
+
+**Cocoon is the HOME app**, so `am force-stop` does not keep it stopped — Android
+relaunches it at once. To restore its prefs you must put the files back *first* and
+force-stop *after*, or the running process keeps serving the stale values and will
+write them back.
+
+**Do not press `A` with focus you cannot see.** Cocoon emits no event when focus moves,
+and some screens carry a destructive row (`Delete folder` sits two below
+`Edit folder artwork`). Nodes carry a `click` marker and screen bounds — tap the row by
+coordinate instead. Note `wm size` reports `1080x1240` while node bounds are
+`1240x1080`; the bounds are the tap space.
+
+**Paths with spaces** need `adb shell "su -c '... /data/media/0/Cocoon\\ Data ...'"`.
+Ordinary quoting is eaten by the two shell layers and silently lists the wrong path.
+
+### RetroArch
+
+`com.retroarch.aarch64`, config at
+`/data/media/0/Android/data/com.retroarch.aarch64/files/retroarch.cfg` — *not* under
+`/data/data`, which is where a first search looks.
+
+Every gamepad binding for quit, menu, save state, load state and slot is `nul`. The
+only bindings are keyboard keys the handheld cannot press. The one gamepad route is
+`input_menu_toggle_gamepad_combo = "7"`, which is `INPUT_COMBO_HOLD_START` in
+RetroArch's `input/input_defines.h`.
+
+**So quitting is: hold START, then Quit from the menu**, twice over, since
+`quit_press_twice = "true"`. Start+Select is combo `4` and does nothing here — it does
+not clash with this app's own START+SELECT skip gesture.
+
+### Routes worth knowing
+
+- Cocoon's menu opens with **START**, not SELECT. SELECT on the shelf does nothing
+  (it registers in BUTTONS and changes no screen). START again jumps to Cocoon settings.
+- Themes, two ways: **START → START → Look & feel → Themes** for what is applied now,
+  and **the last icon on the bottom row → Pods → Silk** for the gallery of packs to add.
+- Pods holds five: Silk, Flutter, Leaflet, Log, Picnic. There is no Settings pod.
+- Silk is the theme-pack gallery, not a settings screen.
+
+### Builds
+
+CI has no release keystore (`prerelease: ${{ env.KEYSTORE_BASE64 == '' }}` is true on
+every release so far), so each build is signed with a **fresh debug key** and installing
+over the last one fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Uninstalling first
+loses saved progress. Adding the signing secret would end that.
+
+## Touch, Obtainium and GKME (Jan 1, 2027)
+
+**`input tap` cannot test a touch gate.** It injects above Android's input system;
+`getevent` on the touchscreen node (`fts_ts`, `event1`) shows **zero** events for it.
+`sendevent` on `event1` does produce a readable tap — `BTN_TOUCH` down, `ABS_MT_POSITION_X/Y`,
+`ABS_MT_TRACKING_ID`, `SYN_REPORT`, then the matching ups. A real finger is the other way.
+
+`wm size` reports `1080x1240` (the digitizer is native portrait) while accessibility node
+bounds are `1240x1080`. **Node bounds are the tap space** — take coordinates from the dump,
+not from `wm size`.
+
+Taps were tried individually. They work on Cocoon's settings rows, the Sort list, Linphone's
+tabs and drawer, and dialog buttons. They do **not** work on Cocoon's dock icons or the
+shelf's platform buttons. Only the first group has a touch alternative on its gate.
+
+**Obtainium** (`dev.imranr.obtainium`) exposes a full tree. Its own controls are
+`Install/update apps`, `Filter apps`, `Select all (n)`, `Update`, `Apps`, `Add`, `Settings`.
+Everything below them is whatever that unit happens to track, including the author names —
+so the shape keys on the controls only, never on an app or an author.
+
+**GKME** (`com.zyz4.gkme`) is an on-screen gamepad: `LT LB RB RT` across the top, `A B X Y`
+down the right, an unlabelled pad in the middle, and a status line reading `Not started`.
+On launch it raises a Bluetooth request — and that dialog belongs to **`com.android.settings`**,
+not to GKME, so while it is up the front package is Settings and a GKME shape will not match.
+Denying it leaves `settings get global bluetooth_on` at `0` and GKME still opens.
+
+Neither app's internal navigation has been checked from the outside, so their chapters claim
+only what the probe can see.

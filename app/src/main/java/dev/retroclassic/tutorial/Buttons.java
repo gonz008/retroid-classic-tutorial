@@ -85,7 +85,11 @@ final class Buttons {
             Log.line(context, "BUTTONS " + node + " code " + code + " " + label(code) + (value == 1 ? " down" : " up"));
             if (value == 1) held.add(code); else held.remove(code);
             String name = label(code);
-            if (code != 330) listener.press(name.equals("?") ? "Button " + code : name, value == 1);
+            // BTN_TOUCH (330) reaches the gate engine like any other button, so a gate can ask
+            // for a tap. Note for anyone testing this remotely: "input tap" injects above
+            // Android's input system and produces NOTHING on the touch node, so only a real
+            // finger - or sendevent on the touchscreen's own event node - satisfies a touch gate.
+            listener.press(name.equals("?") ? "Button " + code : name, value == 1);
             if (value == 1 && (code == START || code == SELECT) && held.contains(START) && held.contains(SELECT)) {
                 listener.seen();
             }

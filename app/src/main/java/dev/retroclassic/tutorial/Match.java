@@ -14,7 +14,12 @@ final class Match {
 
     private Match(String pkg, String regex, int minItems) {
         this.pkg = pkg;
-        this.text = regex == null ? null : Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
+        // DOTALL matters: ProbeService puts every label on its own line, so without it a
+        // regex spanning two labels ("open" then "edit") can never match. Verified on the
+        // device: the item menu really does show both, as separate nodes.
+        this.text = regex == null
+                ? null
+                : Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
         this.minItems = minItems;
     }
 
